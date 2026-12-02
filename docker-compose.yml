@@ -1,0 +1,65 @@
+x-app: &app
+  build: .
+  environment:
+    POSTGRES_HOST: postgres
+    REDIS_HOST: redis
+    RABBITMQ_HOST: rabbitmq
+    RELAYDESK_WS_RELAY: "true"          # STOMP via RabbitMQ: WebSocket fan-out across replicas
+    RELAYDESK_DEV_TOKENS: "true"        # demo customer tokens at POST /dev/token
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # unset = rule-based triage
+    OIDC_PUBLIC_URL: http://localhost:8180/realms/relaydesk
+    OIDC_INTERNAL_URL: http://keycloak:8080/realms/relaydesk
+    OTEL_EXPORT_ENABLED: "true"
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+  depends_on:
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+    redis: { condition: service_started }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: relaydesk, POSTGRES_USER: relaydesk, POSTGRES_PASSWORD: relaydesk }
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "relaydesk"], interval: 3s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    volumes: ["./ops/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro"]
+    ports: ["15672:15672"]   # management UI (guest/guest)
+    healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"], interval: 5s, retries: 20 }
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    volumes: ["./ops/keycloak:/opt/keycloak/data/import:ro"]
+    ports: ["8180:8080"]
+
+  app:
+    <<: *app
+    ports: ["8080:8080"]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    ports: ["16686:16686"]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment: { GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Admin }
+    volumes: ["./ops/grafana:/etc/grafana/provisioning/datasources:ro"]
+    ports: ["3000:3000"]

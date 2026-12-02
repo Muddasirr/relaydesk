@@ -1,0 +1,98 @@
+spring:
+  application:
+    name: relaydesk
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:relaydesk}
+    username: ${POSTGRES_USER:relaydesk}
+    password: ${POSTGRES_PASSWORD:relaydesk}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cache:
+    type: redis
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    publisher-confirm-type: correlated
+    listener:
+      simple:
+        prefetch: 10
+        concurrency: 2
+        max-concurrency: 8
+        default-requeue-rejected: false   # exhausted retries -> dead-letter exchange
+        observation-enabled: true
+        retry:
+          enabled: true
+          max-attempts: 4
+          initial-interval: 2s
+          multiplier: 3
+    template:
+      observation-enabled: true
+  security:
+    oauth2:
+      client:
+        # Agents sign in with OpenID Connect. Endpoints are explicit (no discovery call at startup),
+        # which also lets the browser-facing and container-internal IdP URLs differ in Docker.
+        registration:
+          oidc:
+            provider: oidc
+            client-id: ${OIDC_CLIENT_ID:relaydesk-agents}
+            client-secret: ${OIDC_CLIENT_SECRET:relaydesk-dev-secret}
+            scope: openid,profile,email
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+        provider:
+          oidc:
+            authorization-uri: ${OIDC_PUBLIC_URL:http://localhost:8180/realms/relaydesk}/protocol/openid-connect/auth
+            token-uri: ${OIDC_INTERNAL_URL:http://localhost:8180/realms/relaydesk}/protocol/openid-connect/token
+            jwk-set-uri: ${OIDC_INTERNAL_URL:http://localhost:8180/realms/relaydesk}/protocol/openid-connect/certs
+            user-info-uri: ${OIDC_INTERNAL_URL:http://localhost:8180/realms/relaydesk}/protocol/openid-connect/userinfo
+            user-name-attribute: preferred_username
+  mvc:
+    problemdetails:
+      enabled: true
+
+relaydesk:
+  triage:
+    anthropic-api-key: ${ANTHROPIC_API_KEY:}
+    model: ${RELAYDESK_TRIAGE_MODEL:claude-opus-5-5}
+  security:
+    dev-tokens: ${RELAYDESK_DEV_TOKENS:false}
+  ws:
+    allowed-origins: ${RELAYDESK_WS_ALLOWED_ORIGINS:http://localhost:*}
+    relay:
+      enabled: ${RELAYDESK_WS_RELAY:false}
+      host: ${RABBITMQ_HOST:localhost}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: relaydesk
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLE_RATE:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+      export:
+        enabled: ${OTEL_EXPORT_ENABLED:false}

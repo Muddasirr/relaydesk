@@ -1,0 +1,15 @@
+groups:
+  - name: relaydesk
+    rules:
+      - alert: SlaBreachesSpiking
+        expr: sum(increase(desk_sla_breaches_total[15m])) > 5
+        labels: { severity: warn }
+        annotations: { summary: "Tickets are missing their first-response SLA" }
+      - alert: TriageDeadLetters
+        expr: rabbitmq_queue_messages{queue="desk.triage.dlq"} > 0
+        labels: { severity: warn }
+        annotations: { summary: "Triage requests are failing after retries (model down or rate limited)" }
+      - alert: TriageFallbackRateHigh
+        expr: sum(rate(desk_triage_seconds_count{outcome="fallback"}[15m])) / sum(rate(desk_triage_seconds_count[15m])) > 0.2
+        for: 15m
+        labels: { severity: info }

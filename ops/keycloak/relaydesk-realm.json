@@ -1,0 +1,52 @@
+{
+  "realm": "relaydesk",
+  "enabled": true,
+  "roles": { "realm": [ { "name": "agent", "description": "Support agent" } ] },
+  "clients": [
+    {
+      "clientId": "relaydesk-agents",
+      "secret": "relaydesk-dev-secret",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "redirectUris": ["http://localhost:8080/*"],
+      "webOrigins": ["http://localhost:8080"],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "multivalued": "true",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "sara",
+      "enabled": true,
+      "email": "sara@relaydesk.local",
+      "emailVerified": true,
+      "firstName": "Sara",
+      "lastName": "Agent",
+      "credentials": [ { "type": "password", "value": "sara", "temporary": false } ],
+      "realmRoles": ["agent"]
+    },
+    {
+      "username": "omar",
+      "enabled": true,
+      "email": "omar@relaydesk.local",
+      "emailVerified": true,
+      "firstName": "Omar",
+      "lastName": "NotAnAgent",
+      "credentials": [ { "type": "password", "value": "omar", "temporary": false } ]
+    }
+  ]
+}

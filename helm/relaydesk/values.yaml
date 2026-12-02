@@ -1,0 +1,37 @@
+image:
+  repository: ghcr.io/muddasirr/relaydesk
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+# Connection settings; secrets come from an existing Secret (e.g. synced by External Secrets)
+env:
+  POSTGRES_HOST: relaydesk-postgresql
+  REDIS_HOST: relaydesk-redis-master
+  RABBITMQ_HOST: relaydesk-rabbitmq
+  RELAYDESK_WS_RELAY: "true"   # required with >1 replica: WebSocket fan-out through RabbitMQ STOMP
+  OIDC_PUBLIC_URL: https://auth.example.com/realms/relaydesk
+  OIDC_INTERNAL_URL: https://auth.example.com/realms/relaydesk
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: https://auth.example.com/realms/relaydesk
+  RELAYDESK_WS_ALLOWED_ORIGINS: https://desk.example.com
+  OTEL_EXPORT_ENABLED: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4318
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+existingSecret: relaydesk-secrets   # POSTGRES_*, RABBITMQ_*, OIDC_CLIENT_SECRET, ANTHROPIC_API_KEY
+
+resources:
+  requests: { cpu: 250m, memory: 512Mi }
+  limits: { memory: 768Mi }
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  minAvailable: 1
+
+serviceMonitor:
+  enabled: false
