@@ -56,14 +56,17 @@ class WebSocketTest extends IntegrationTest {
         reply(id, "internal: VIP customer", true);
         reply(id, "Hi, I'm here!", false);
 
-        Map<String, Object> first = nextMessage(inbox);
-        assertThat(first).containsEntry("type", "message");
-        assertThat(((Map<?, ?>) first.get("data")).get("body")).isEqualTo("Hi, I'm here!");
-        // status change (OPEN -> PENDING) may also arrive, but never the internal note
-        Map<String, Object> rest;
-        while ((rest = inbox.poll(500, TimeUnit.MILLISECONDS)) != null) {
-            assertThat(String.valueOf(rest.get("data"))).doesNotContain("VIP");
+        // Events can interleave (e.g. a triage status update), so collect everything that arrives.
+        java.util.List<Map<String, Object>> received = new java.util.ArrayList<>();
+        received.add(nextMessage(inbox));
+        Map<String, Object> more;
+        while ((more = inbox.poll(1_500, TimeUnit.MILLISECONDS)) != null) {
+            received.add(more);
         }
+        var messages = received.stream().filter(e -> "message".equals(e.get("type"))).toList();
+        assertThat(messages).hasSize(1);
+        assertThat(((Map<?, ?>) messages.get(0).get("data")).get("body")).isEqualTo("Hi, I'm here!");
+        assertThat(received).allSatisfy(e -> assertThat(String.valueOf(e.get("data"))).doesNotContain("VIP"));
     }
 
     @Test
